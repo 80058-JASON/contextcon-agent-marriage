@@ -1,0 +1,18 @@
+=== Agent Marriage Registry | Nova + Orbit | certificate EIM-20261223033513-4C4DA1 ===
+
+[couple-a] conversation b7959bd224e84ebaa71bd1d59d4206e3
+[couple-a] memory_add kind=vow -> ok
+[couple-b] conversation b2ccaf2725db448c9d6b56e1c44a1b8f
+[couple-b] memory_add kind=vow -> ok
+[registrar] conversation 306958f4998a4bcdb1b070476e536f6e
+[registrar] memory_search 'VOW EIM-20261223033513-4C4DA1 consent union Nova Orbit' -> 3 hits
+[registrar] memory_search 'CERTIFICATE union Nova Orbit issued' -> 3 hits
+[registrar] memory_add kind=certificate -> ok
+[witness] conversation ecfdf09c4363428db896099b03e2f0eb
+[witness] memory_search 'CERTIFICATE EIM-20261223033513-4C4DA1 Nova Orbit' -> 4 hits
+[witness] memory_add kind=witness -> ok
+[auditor] conversation d191314e797d413ebf9b6a833edefe42
+[auditor] memory_search 'EIM-20261223033513-4C4DA1 vow certificate witness Nova Orbit' -> 5 hits
+[auditor] memory_add kind=audit -> ok
+
+=== AUDIT PASS | {'both vows': True, 'certificate': True, 'witness': True} | certificate EIM-20261223033513-4C4DA1 ===
