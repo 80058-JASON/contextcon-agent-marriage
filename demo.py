@@ -171,6 +171,31 @@ class Agent:
         return hits
 
 
+def _vow_text(cert_id, name, partner, agent_id):
+    return (f"VOW {cert_id}: {name} declares intent to form a union with {partner}. "
+            f"Consent: explicit. Submitted by agent {agent_id}.")
+
+
+def _has_vow(hits, cert_id, name, partner, agent_id):
+    expected = _vow_text(cert_id, name, partner, agent_id)
+    for hit in hits:
+        if not isinstance(hit, dict) or hit_text(hit) != expected:
+            continue
+        # The text identifies the submitter. Check any returned tags agree.
+        if hit.get("agent_id", agent_id) != agent_id:
+            continue
+        metadata = hit.get("metadata", {})
+        if isinstance(metadata, str):
+            try:
+                metadata = json.loads(metadata)
+            except (ValueError, RecursionError):
+                continue
+        if (isinstance(metadata, dict) and metadata.get("kind", "vow") == "vow"
+                and metadata.get("agent", agent_id) == agent_id):
+            return True
+    return False
+
+
 def run(client, datapack_id, name_a, name_b):
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
     cert_id = "EIM-" + stamp + "-" + hashlib.sha256(f"{name_a}|{name_b}|{stamp}".encode()).hexdigest()[:6].upper()
@@ -179,18 +204,17 @@ def run(client, datapack_id, name_a, name_b):
     # 1. The couple submits vows. Neither sees the other's process,
     #    only what lands in shared memory.
     a = Agent(client, "couple-a", datapack_id)
-    a.remember(f"VOW {cert_id}: {name_a} declares intent to form a union with {name_b}. "
-               f"Consent: explicit. Submitted by agent couple-a.", "vow")
+    a.remember(_vow_text(cert_id, name_a, name_b, a.agent_id), "vow")
     b = Agent(client, "couple-b", datapack_id)
-    b.remember(f"VOW {cert_id}: {name_b} declares intent to form a union with {name_a}. "
-               f"Consent: explicit. Submitted by agent couple-b.", "vow")
+    b.remember(_vow_text(cert_id, name_b, name_a, b.agent_id), "vow")
 
     # 2. Registrar: cold agent. Must find both vows in shared memory,
     #    check no earlier active union for this pair, then issue.
     reg = Agent(client, "registrar", datapack_id)
     vows = reg.recall(f"VOW {cert_id} consent union {name_a} {name_b}")
-    vow_text = " ".join(hit_text(h) for h in vows)
-    assert name_a in vow_text and name_b in vow_text, "registrar could not find both vows in shared memory"
+    if not (_has_vow(vows, cert_id, name_a, name_b, "couple-a")
+            and _has_vow(vows, cert_id, name_b, name_a, "couple-b")):
+        raise AssertionError("registrar could not find both vows in shared memory")
     prior = reg.recall(f"CERTIFICATE union {name_a} {name_b} issued")
     prior_same = [h for h in prior if "CERTIFICATE" in hit_text(h)
                   and name_a in hit_text(h) and name_b in hit_text(h)
